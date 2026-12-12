@@ -99,6 +99,11 @@ struct CharacterListView: View {
             paginationFooter
         }
         .listStyle(.plain)
+        .safeAreaInset(edge: .top) {
+            if viewModel.isShowingCachedData {
+                OfflineBanner()
+            }
+        }
         .refreshable {
             await viewModel.refresh()
         }
@@ -123,5 +128,16 @@ struct CharacterListView: View {
             .frame(maxWidth: .infinity)
             .listRowSeparator(.hidden)
         }
+    }
+}
+
+private struct OfflineBanner: View {
+    var body: some View {
+        Label("Você está offline. Mostrando a última lista carregada.", systemImage: "wifi.slash")
+            .font(.footnote.weight(.medium))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .padding(.horizontal)
+            .background(Color.yellow.opacity(0.25))
     }
 }

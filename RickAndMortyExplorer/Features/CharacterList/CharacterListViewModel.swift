@@ -28,6 +28,8 @@ final class CharacterListViewModel {
     private(set) var isLoadingNextPage = false
     private(set) var nextPageErrorMessage: String?
     private(set) var selectedStatus: CharacterStatus?
+    /// Indica que a lista exibida veio do cache por falta de conexão.
+    private(set) var isShowingCachedData = false
     var searchText = ""
 
     @ObservationIgnored weak var navigator: CharacterListNavigating?
@@ -116,10 +118,12 @@ final class CharacterListViewModel {
             currentPage = 1
             hasNextPage = page.hasNextPage
             characters = page.characters
+            isShowingCachedData = page.isFromCache
             state = characters.isEmpty ? .empty : .loaded
         } catch {
             guard requestGeneration == generation, !(error is CancellationError) else { return }
             characters = []
+            isShowingCachedData = false
             state = .error(ErrorMessage.text(for: error))
         }
     }

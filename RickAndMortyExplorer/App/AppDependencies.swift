@@ -21,7 +21,7 @@ struct AppDependencies: Sendable {
     static func live() -> AppDependencies {
         let client = URLSessionHTTPClient()
         return AppDependencies(
-            characterRepository: DefaultCharacterRepository(client: client),
+            characterRepository: DefaultCharacterRepository(client: client, cache: FileCharacterListCache()),
             favoritesRepository: LocalFavoritesRepository()
         )
     }

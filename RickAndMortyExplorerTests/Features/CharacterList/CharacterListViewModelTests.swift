@@ -213,6 +213,29 @@ final class CharacterListViewModelTests: XCTestCase {
         XCTAssertEqual(fetchCharacters.receivedQueries.count, 1)
     }
 
+    // MARK: - Offline
+
+    func test_onAppear_withCachedPage_flagsCachedData() async {
+        fetchCharacters.results = [.success(CharacterPage(characters: [.fixture(id: 1)], hasNextPage: false, isFromCache: true))]
+
+        await sut.onAppear()
+
+        XCTAssertEqual(sut.state, .loaded)
+        XCTAssertTrue(sut.isShowingCachedData)
+    }
+
+    func test_refresh_backOnline_clearsCachedFlag() async {
+        fetchCharacters.results = [
+            .success(CharacterPage(characters: [.fixture(id: 1)], hasNextPage: false, isFromCache: true)),
+            .success(.fixture(ids: 1...3))
+        ]
+        await sut.onAppear()
+
+        await sut.refresh()
+
+        XCTAssertFalse(sut.isShowingCachedData)
+    }
+
     // MARK: - Navegação
 
     func test_didSelect_asksNavigatorToShowDetail() {
