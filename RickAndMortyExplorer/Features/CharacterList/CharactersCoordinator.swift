@@ -26,8 +26,16 @@ final class CharactersCoordinator: Coordinator {
     func destination(for route: Route) -> some View {
         switch route {
         case .characterDetail(let character):
-            Text(character.name)
+            CharacterDetailView(viewModel: makeDetailViewModel(for: character))
         }
+    }
+
+    private func makeDetailViewModel(for character: RMCharacter) -> CharacterDetailViewModel {
+        CharacterDetailViewModel(
+            character: character,
+            getFavoriteIDs: dependencies.getFavoriteIDs,
+            toggleFavorite: dependencies.toggleFavorite
+        )
     }
 }
 
