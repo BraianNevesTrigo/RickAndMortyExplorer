@@ -27,6 +27,7 @@ final class CharacterListViewModel {
     private(set) var favoriteIDs: Set<Int> = []
     private(set) var isLoadingNextPage = false
     private(set) var nextPageErrorMessage: String?
+    private(set) var selectedStatus: CharacterStatus?
     var searchText = ""
 
     @ObservationIgnored weak var navigator: CharacterListNavigating?
@@ -75,6 +76,13 @@ final class CharacterListViewModel {
         Task { await loadNextPage() }
     }
 
+    func selectStatus(_ status: CharacterStatus?) async {
+        guard status != selectedStatus else { return }
+        selectedStatus = status
+        searchTask?.cancel()
+        await loadFirstPage()
+    }
+
     func retry() async {
         await loadFirstPage()
     }
@@ -103,7 +111,7 @@ final class CharacterListViewModel {
         nextPageErrorMessage = nil
 
         do {
-            let page = try await fetchCharacters.execute(CharacterQuery(name: searchText, page: 1))
+            let page = try await fetchCharacters.execute(CharacterQuery(name: searchText, status: selectedStatus, page: 1))
             guard requestGeneration == generation else { return }
             currentPage = 1
             hasNextPage = page.hasNextPage
@@ -123,7 +131,7 @@ final class CharacterListViewModel {
         nextPageErrorMessage = nil
 
         do {
-            let page = try await fetchCharacters.execute(CharacterQuery(name: searchText, page: currentPage + 1))
+            let page = try await fetchCharacters.execute(CharacterQuery(name: searchText, status: selectedStatus, page: currentPage + 1))
             guard requestGeneration == generation else { return }
             currentPage += 1
             hasNextPage = page.hasNextPage

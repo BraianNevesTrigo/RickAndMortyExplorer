@@ -174,6 +174,45 @@ final class CharacterListViewModelTests: XCTestCase {
         XCTAssertEqual(fetchCharacters.receivedQueries, [CharacterQuery(name: "rick", page: 1)])
     }
 
+    // MARK: - Filtro por status
+
+    func test_selectStatus_reloadsFirstPageWithStatus() async {
+        fetchCharacters.results = [
+            .success(.fixture(ids: 1...20, hasNextPage: true)),
+            .success(.fixture(ids: 1...5))
+        ]
+        await sut.onAppear()
+
+        await sut.selectStatus(.alive)
+
+        XCTAssertEqual(sut.selectedStatus, .alive)
+        XCTAssertEqual(fetchCharacters.receivedQueries.last, CharacterQuery(name: "", status: .alive, page: 1))
+        XCTAssertEqual(sut.characters.count, 5)
+    }
+
+    func test_selectStatus_keepsFilterWhenPaginating() async {
+        fetchCharacters.results = [
+            .success(.fixture(ids: 1...20, hasNextPage: true)),
+            .success(.fixture(ids: 1...20, hasNextPage: true)),
+            .success(.fixture(ids: 21...30))
+        ]
+        await sut.onAppear()
+        await sut.selectStatus(.dead)
+
+        await sut.loadNextPage()
+
+        XCTAssertEqual(fetchCharacters.receivedQueries.last, CharacterQuery(name: "", status: .dead, page: 2))
+    }
+
+    func test_selectStatus_sameStatus_doesNotReload() async {
+        fetchCharacters.results = [.success(.fixture(ids: 1...5))]
+        await sut.onAppear()
+
+        await sut.selectStatus(nil)
+
+        XCTAssertEqual(fetchCharacters.receivedQueries.count, 1)
+    }
+
     // MARK: - Navegação
 
     func test_didSelect_asksNavigatorToShowDetail() {

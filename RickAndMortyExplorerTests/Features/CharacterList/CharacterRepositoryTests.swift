@@ -68,3 +68,22 @@ final class DefaultCharacterRepositoryTests: XCTestCase {
         XCTAssertEqual(client.receivedEndpoints, [CharacterEndpoints.list(CharacterQuery(name: "morty", page: 3))])
     }
 }
+
+final class CharacterEndpointsTests: XCTestCase {
+    func test_list_withoutFilters_sendsOnlyPage() {
+        let endpoint = CharacterEndpoints.list(CharacterQuery(page: 1))
+
+        XCTAssertEqual(endpoint.path, "character")
+        XCTAssertEqual(endpoint.queryItems, [URLQueryItem(name: "page", value: "1")])
+    }
+
+    func test_list_withNameAndStatus_sendsAllParameters() {
+        let endpoint = CharacterEndpoints.list(CharacterQuery(name: "rick", status: .dead, page: 3))
+
+        XCTAssertEqual(endpoint.queryItems, [
+            URLQueryItem(name: "page", value: "3"),
+            URLQueryItem(name: "name", value: "rick"),
+            URLQueryItem(name: "status", value: "dead")
+        ])
+    }
+}

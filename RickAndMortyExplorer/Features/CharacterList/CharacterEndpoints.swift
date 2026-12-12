@@ -6,6 +6,9 @@ enum CharacterEndpoints {
         if !query.name.isEmpty {
             items.append(URLQueryItem(name: "name", value: query.name))
         }
+        if let status = query.status {
+            items.append(URLQueryItem(name: "status", value: CharacterMapper.apiValue(for: status)))
+        }
         return Endpoint(path: "character", queryItems: items)
     }
 }

@@ -11,9 +11,42 @@ struct CharacterListView: View {
             .onChange(of: viewModel.searchText) { _, _ in
                 viewModel.searchTextDidChange()
             }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    statusFilterMenu
+                }
+            }
             .task {
                 await viewModel.onAppear()
             }
+    }
+
+    private var statusFilterMenu: some View {
+        Menu {
+            filterButton(title: "Todos", status: nil)
+            ForEach(CharacterStatus.allCases, id: \.self) { status in
+                filterButton(title: status.displayName, status: status)
+            }
+        } label: {
+            Label(
+                "Filtrar por status",
+                systemImage: viewModel.selectedStatus == nil
+                    ? "line.3.horizontal.decrease.circle"
+                    : "line.3.horizontal.decrease.circle.fill"
+            )
+        }
+    }
+
+    private func filterButton(title: String, status: CharacterStatus?) -> some View {
+        Button {
+            Task { await viewModel.selectStatus(status) }
+        } label: {
+            if viewModel.selectedStatus == status {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
+            }
+        }
     }
 
     @ViewBuilder
@@ -38,7 +71,11 @@ struct CharacterListView: View {
             ContentUnavailableView(
                 "Nenhum personagem",
                 systemImage: "person.3",
-                description: Text("Não há personagens para mostrar.")
+                description: Text(
+                    viewModel.selectedStatus == nil
+                        ? "Não há personagens para mostrar."
+                        : "Nenhum personagem com o status selecionado."
+                )
             )
         } else {
             ContentUnavailableView.search(text: viewModel.searchText)
