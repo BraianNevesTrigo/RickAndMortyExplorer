@@ -1,0 +1,52 @@
+import Foundation
+
+protocol HTTPClient: Sendable {
+    func get<Response: Decodable>(_ endpoint: Endpoint, as type: Response.Type) async throws -> Response
+}
+
+/// Cliente HTTP baseado em `URLSession` com async/await.
+///
+/// Não guarda estado mutável, então é `Sendable` e pode ser chamado de qualquer contexto.
+/// Como `URLSession.data(for:)` já executa fora da main thread, não há troca manual de filas.
+struct URLSessionHTTPClient: HTTPClient {
+    private let baseURL: URL
+    private let session: URLSession
+
+    init(baseURL: URL = APIConfiguration.baseURL, session: URLSession = .shared) {
+        self.baseURL = baseURL
+        self.session = session
+    }
+
+    func get<Response: Decodable>(_ endpoint: Endpoint, as type: Response.Type) async throws -> Response {
+        let request = try endpoint.makeRequest(baseURL: baseURL)
+        let (data, response) = try await perform(request)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw APIError.invalidResponse
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            throw APIError.httpStatus(httpResponse.statusCode)
+        }
+
+        do {
+            return try JSONDecoder().decode(Response.self, from: data)
+        } catch {
+            throw APIError.decoding
+        }
+    }
+
+    private func perform(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        do {
+            return try await session.data(for: request)
+        } catch let error as CancellationError {
+            throw error
+        } catch let error as URLError where error.code == .cancelled {
+            // Cancelamento não é falha: quem chamou desistiu da requisição (ex.: nova busca).
+            throw CancellationError()
+        } catch let error as URLError {
+            throw APIError(urlError: error)
+        } catch {
+            throw APIError.transport
+        }
+    }
+}
