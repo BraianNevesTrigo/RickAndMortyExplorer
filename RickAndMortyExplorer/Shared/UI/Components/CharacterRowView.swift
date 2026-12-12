@@ -4,11 +4,22 @@ struct CharacterRowView: View {
     let character: RMCharacter
     let isFavorite: Bool
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Acompanha o tamanho de fonte escolhido pelo usuário.
+    @ScaledMetric(relativeTo: .headline) private var avatarSize: CGFloat = 56
+
     var body: some View {
-        HStack(spacing: 12) {
+        // Em tamanhos de acessibilidade o conteúdo vai para baixo da imagem,
+        // evitando nomes cortados em uma linha estreita.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+
+        layout {
             CharacterAvatarView(url: character.imageURL)
-                .frame(width: 56, height: 56)
+                .frame(width: avatarSize, height: avatarSize)
                 .clipShape(Circle())
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(character.name)
@@ -22,15 +33,28 @@ struct CharacterRowView: View {
                 .foregroundStyle(.secondary)
             }
 
-            Spacer(minLength: 8)
+            if !dynamicTypeSize.isAccessibilitySize {
+                Spacer(minLength: 8)
+            }
 
             if isFavorite {
                 Image(systemName: "heart.fill")
                     .foregroundStyle(.pink)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityDescription)
+    }
+
+    private var accessibilityDescription: String {
+        var parts = [character.name, character.status.displayName, character.species]
+        if isFavorite {
+            parts.append("Favorito")
+        }
+        return parts.joined(separator: ", ")
     }
 }
 

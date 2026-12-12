@@ -40,6 +40,10 @@ struct FavoritesView: View {
                     CharacterRowView(character: character, isFavorite: true)
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint("Abre os detalhes do personagem")
+                .accessibilityAction(named: "Remover dos favoritos") {
+                    Task { await viewModel.remove(character) }
+                }
                 .swipeActions(edge: .trailing) {
                     Button(role: .destructive) {
                         Task { await viewModel.remove(character) }

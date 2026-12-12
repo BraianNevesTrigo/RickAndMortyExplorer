@@ -35,6 +35,7 @@ struct CharacterListView: View {
                     : "line.3.horizontal.decrease.circle.fill"
             )
         }
+        .accessibilityValue(viewModel.selectedStatus?.displayName ?? "Todos")
     }
 
     private func filterButton(title: String, status: CharacterStatus?) -> some View {
@@ -91,6 +92,7 @@ struct CharacterListView: View {
                     CharacterRowView(character: character, isFavorite: viewModel.isFavorite(character))
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint("Abre os detalhes do personagem")
                 .onAppear {
                     viewModel.onItemAppear(character)
                 }

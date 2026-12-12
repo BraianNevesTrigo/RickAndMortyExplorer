@@ -41,10 +41,13 @@ struct CharacterDetailView: View {
                 .frame(maxWidth: 280)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .shadow(radius: 8, y: 4)
+                .accessibilityLabel("Foto de \(character.name)")
+                .accessibilityAddTraits(.isImage)
 
             Text(character.name)
                 .font(.title.bold())
                 .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
 
             StatusBadge(status: character.status)
                 .font(.headline)
@@ -78,6 +81,7 @@ struct CharacterDetailView: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .disabled(viewModel.isUpdatingFavorite)
+        .accessibilityLabel(viewModel.isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos")
     }
 }
 
@@ -93,6 +97,7 @@ private struct InfoRow: View {
                     .multilineTextAlignment(.trailing)
             }
             .padding(.vertical, 12)
+            .accessibilityElement(children: .combine)
 
             if showsDivider {
                 Divider()
