@@ -2,11 +2,6 @@ import Foundation
 import Observation
 
 @MainActor
-protocol FavoritesNavigating: AnyObject {
-    func showDetail(for character: RMCharacter)
-}
-
-@MainActor
 @Observable
 final class FavoritesViewModel {
     enum State: Equatable {

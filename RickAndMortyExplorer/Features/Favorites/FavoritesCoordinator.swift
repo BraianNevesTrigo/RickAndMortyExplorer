@@ -1,5 +1,10 @@
 import SwiftUI
 
+@MainActor
+protocol FavoritesNavigating: AnyObject {
+    func showDetail(for character: RMCharacter)
+}
+
 /// Fluxo da aba "Favoritos": lista de favoritos → detalhe.
 @MainActor
 @Observable

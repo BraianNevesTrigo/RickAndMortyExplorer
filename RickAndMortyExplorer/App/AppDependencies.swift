@@ -19,7 +19,7 @@ struct AppDependencies: Sendable {
     }
 
     static func live() -> AppDependencies {
-        let client = URLSessionHTTPClient()
+        let client = RetryingHTTPClient(wrapping: URLSessionHTTPClient())
         return AppDependencies(
             characterRepository: DefaultCharacterRepository(client: client, cache: FileCharacterListCache()),
             favoritesRepository: LocalFavoritesRepository()

@@ -7,6 +7,8 @@ enum APIError: Error, Equatable, Sendable {
     case noConnection
     case invalidResponse
     case httpStatus(Int)
+    /// 429 Too Many Requests. `retryAfter` vem do header `Retry-After`, quando presente.
+    case rateLimited(retryAfter: TimeInterval?)
     case decoding
     case transport
 }
@@ -31,6 +33,8 @@ extension APIError {
         switch self {
         case .noConnection:
             return .noConnection
+        case .rateLimited:
+            return .rateLimited
         case .httpStatus(404):
             return .notFound
         case .httpStatus(let code) where code >= 500:

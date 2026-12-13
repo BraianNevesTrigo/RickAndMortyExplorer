@@ -10,6 +10,8 @@ enum ErrorMessage {
             return "Não encontramos o que você procurava."
         case .server:
             return "O servidor está instável no momento. Tente novamente em instantes."
+        case .rateLimited:
+            return "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente novamente."
         case .invalidData:
             return "Recebemos uma resposta inesperada do servidor."
         case .unknown, .none:

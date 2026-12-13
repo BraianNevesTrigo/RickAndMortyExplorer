@@ -47,6 +47,7 @@ final class DefaultCharacterRepositoryTests: XCTestCase {
         let cases: [(APIError, DomainError)] = [
             (.noConnection, .noConnection),
             (.httpStatus(503), .server),
+            (.rateLimited(retryAfter: 2), .rateLimited),
             (.decoding, .invalidData),
             (.transport, .unknown)
         ]

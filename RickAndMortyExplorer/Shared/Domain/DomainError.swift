@@ -6,6 +6,7 @@ enum DomainError: Error, Equatable, Sendable {
     case noConnection
     case notFound
     case server
+    case rateLimited
     case invalidData
     case unknown
 }

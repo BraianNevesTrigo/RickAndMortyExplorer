@@ -24,6 +24,9 @@ struct URLSessionHTTPClient: HTTPClient {
         guard let httpResponse = response as? HTTPURLResponse else {
             throw APIError.invalidResponse
         }
+        if httpResponse.statusCode == 429 {
+            throw APIError.rateLimited(retryAfter: Self.retryAfter(from: httpResponse))
+        }
         guard (200..<300).contains(httpResponse.statusCode) else {
             throw APIError.httpStatus(httpResponse.statusCode)
         }
@@ -33,6 +36,11 @@ struct URLSessionHTTPClient: HTTPClient {
         } catch {
             throw APIError.decoding
         }
+    }
+
+    /// Lê o `Retry-After` em segundos. O formato de data HTTP é ignorado e cai no backoff padrão.
+    static func retryAfter(from response: HTTPURLResponse) -> TimeInterval? {
+        response.value(forHTTPHeaderField: "Retry-After").flatMap { TimeInterval($0) }
     }
 
     private func perform(_ request: URLRequest) async throws -> (Data, URLResponse) {

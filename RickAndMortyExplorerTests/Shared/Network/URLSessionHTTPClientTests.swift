@@ -51,6 +51,22 @@ final class URLSessionHTTPClientTests: XCTestCase {
         }
     }
 
+    func test_get_throwsRateLimitedWithRetryAfterOn429() async {
+        URLProtocolStub.stub(data: Data(), statusCode: 429, headers: ["Retry-After": "3"])
+
+        await XCTAssertThrowsErrorAsync(try await sut.get(Endpoint(path: "character"), as: CharacterPageDTO.self)) { error in
+            XCTAssertEqual(error as? APIError, .rateLimited(retryAfter: 3))
+        }
+    }
+
+    func test_get_throwsRateLimitedWithoutRetryAfterWhenHeaderIsMissing() async {
+        URLProtocolStub.stub(data: Data(), statusCode: 429)
+
+        await XCTAssertThrowsErrorAsync(try await sut.get(Endpoint(path: "character"), as: CharacterPageDTO.self)) { error in
+            XCTAssertEqual(error as? APIError, .rateLimited(retryAfter: nil))
+        }
+    }
+
     func test_get_throwsNoConnectionWhenOffline() async {
         URLProtocolStub.stub(error: URLError(.notConnectedToInternet))
 

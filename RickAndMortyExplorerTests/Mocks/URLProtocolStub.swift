@@ -17,12 +17,17 @@ final class URLProtocolStub: URLProtocol {
         return requests
     }
 
-    static func stub(data: Data? = nil, statusCode: Int = 200, error: Error? = nil) {
+    static func stub(
+        data: Data? = nil,
+        statusCode: Int = 200,
+        headers: [String: String]? = nil,
+        error: Error? = nil
+    ) {
         let response = HTTPURLResponse(
             url: URL(string: "https://rickandmortyapi.com")!,
             statusCode: statusCode,
             httpVersion: nil,
-            headerFields: nil
+            headerFields: headers
         )
         lock.lock(); defer { lock.unlock() }
         stub = Stub(data: data, response: response, error: error)
