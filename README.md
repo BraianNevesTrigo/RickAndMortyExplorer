@@ -66,7 +66,7 @@ Não há passo de instalação de dependências. O projeto usa as pastas sincron
 
 ### Extras pequenos
 
-Pull-to-refresh na lista, remoção de favorito por swipe e cache de imagens via `URLCache`.
+Pull-to-refresh na lista, remoção de favorito por swipe, retry automático em rate limit (429) e carregador de imagens com cache e limite de downloads simultâneos.
 
 ---
 
@@ -161,7 +161,19 @@ Se o app crescesse (episódios, locais, buscas locais), migraria para SwiftData.
 
 ### Sem bibliotecas de terceiros
 
-URLSession, `AsyncImage`, Observation e XCTest atendem tudo o que o desafio pede. Isso evita dependência de manutenção externa e mostra o uso da plataforma. Para imagens, aumentei o `URLCache.shared` (50 MB em memória, 200 MB em disco), que é usado pelo `AsyncImage`. Com listas muito grandes, eu avaliaria Nuke ou Kingfisher para ter cache em memória das imagens decodificadas e prefetch.
+URLSession, Observation e XCTest atendem tudo o que o desafio pede. Isso evita dependência de manutenção externa e mostra o uso da plataforma. Num projeto de produção com muitas telas de imagem, eu avaliaria Nuke ou Kingfisher, que já trazem prefetch e mais opções de cache.
+
+### Rate limit (429) e carregamento de imagens
+
+Durante os testes, a rolagem da lista passou a receber **429 Too Many Requests** a cada duas páginas. A causa: os avatares são servidos pelo mesmo host da API. Com `AsyncImage`, cada página disparava uns 20 downloads ao mesmo tempo, e as imagens eram baixadas de novo quando a célula voltava para a tela. Isso consumia o limite de requisições por IP, e a próxima página era recusada.
+
+A correção atacou as duas pontas:
+
+- **Tratar o 429:** `RetryingHTTPClient` é um decorator do `HTTPClient` que repete a requisição até 3 vezes. Ele respeita o header `Retry-After` ou, sem ele, usa backoff exponencial (1s, 2s, 4s, até 10s). Só o 429 é repetido. Se as tentativas acabarem, a tela mostra uma mensagem específica (`DomainError.rateLimited`).
+- **Gerar menos requisições:** `ImageLoader` (um `actor`) substituiu o `AsyncImage`. Ele tem:
+  - cache em memória das imagens já decodificadas (`NSCache`);
+  - cache em disco com `.returnCacheDataElseLoad`, já que avatares não mudam;
+  - no máximo 4 downloads simultâneos, controlados por um `AsyncSemaphore`. Células que saem da tela antes da vez delas são canceladas e não baixam nada.
 
 ### Prefixo `RMCharacter`
 
@@ -177,6 +189,7 @@ A entidade se chama `RMCharacter` para não conflitar com `Swift.Character`.
 - **Debounce com cancelamento.** Cada tecla cancela a `Task` de busca pendente. Só a última, depois de 400 ms sem digitação, chega à rede.
 - **Proteções simples:** a paginação não dispara duas vezes (`isLoadingNextPage`), o botão de favorito fica desabilitado durante a gravação e a ViewModel ignora IDs repetidos ao juntar páginas.
 - **Persistência em `actor`s:** dois toques rápidos no favorito nunca gravam o arquivo ao mesmo tempo.
+- **Downloads de imagem limitados:** o `ImageLoader` usa um `AsyncSemaphore` para permitir no máximo 4 downloads ao mesmo tempo. A carga de cada avatar roda em `.task(id:)`, que é cancelada quando a célula sai da tela, e o cancelamento tira a tarefa da fila do semáforo. A decodificação (`byPreparingForDisplay`) acontece fora da main thread.
 
 ---
 
@@ -195,12 +208,12 @@ As mensagens vêm de `DomainError` (sem conexão, servidor instável, resposta i
 
 ## Testes
 
-**61 testes unitários** com XCTest, organizados por camada:
+**73 testes unitários** com XCTest, organizados por camada:
 
 | Camada | O que cobre |
 |---|---|
 | **Domain** | Normalização da query (trim e página mínima), toggle de favorito, ordem dos favoritos |
-| **Data** | `URLSessionHTTPClient` com `URLProtocolStub` (URL e query montadas, decodificação, status HTTP, sem conexão, JSON inválido); mapeamento a partir de JSON real da API; 404 vira página vazia; tradução de erros; endpoints com filtros; persistência de favoritos entre instâncias; cache offline (o que é e o que não é cacheado, fallback, reset na página 1) |
+| **Data** | `URLSessionHTTPClient` com `URLProtocolStub` (URL e query montadas, decodificação, status HTTP, sem conexão, JSON inválido); mapeamento a partir de JSON real da API; 404 vira página vazia; tradução de erros (incluindo 429 e `Retry-After`); retry com backoff (`RetryingHTTPClient`); endpoints com filtros; persistência de favoritos entre instâncias; cache offline (o que é e o que não é cacheado, fallback, reset na página 1); `ImageLoader` (cache em memória, dado inválido, retry em 429); `AsyncSemaphore` (espera, liberação e cancelamento) |
 | **Presentation** | ViewModels da lista (estados, paginação, duplicados, erro no rodapé, busca com debounce e cancelamento, filtro, offline), do detalhe e de favoritos; navegação dos coordinators |
 
 **Abordagem:** mocks e spies escritos à mão (sem framework), injetados pelos protocolos. Para favoritos, uso uma implementação em memória que se comporta como a real, em vez de mocks com expectativas, o que deixa os testes menos acoplados à implementação. O debounce é injetado (`.zero` nos testes), então os testes não dependem de tempo real.
@@ -243,11 +256,12 @@ RickAndMortyExplorer/
 │   ├── Domain/                   # Entidades (RMCharacter, CharacterQuery…) e DomainError
 │   ├── Favorites/                # FavoritesRepository + LocalFavoritesRepository,
 │   │                             # ToggleFavoriteUseCase, GetFavoriteIDsUseCase
-│   ├── Network/                  # HTTPClient, Endpoint, APIError
+│   ├── Network/                  # HTTPClient, RetryingHTTPClient, Endpoint, APIError
 │   ├── Data/                     # DTOs, mapper e formato persistido (CharacterRecord)
 │   ├── Persistence/              # JSONFileStore
 │   ├── Navigation/               # Protocolo base Coordinator
-│   └── UI/                       # Componentes, formatação e mensagens de erro
+│   ├── Concurrency/              # AsyncSemaphore
+│   └── UI/                       # Componentes, ImageLoader, formatação e mensagens de erro
 └── Resources/
 
 RickAndMortyExplorerTests/        # Espelha a estrutura do app
@@ -275,7 +289,7 @@ RickAndMortyExplorerTests/        # Espelha a estrutura do app
 - **Localização:** mover os textos para um String Catalog (`Localizable.xcstrings`) e adicionar inglês.
 - **Testes de UI e snapshot:** XCUITest para o fluxo principal (buscar → abrir detalhe → favoritar → ver na aba) e snapshots dos estados de cada tela, incluindo fontes de acessibilidade e modo escuro.
 - **Sincronização reativa de favoritos:** hoje a lista e a aba de favoritos recarregam ao reaparecer. Um stream de mudanças (`AsyncStream`) no repositório atualizaria todas as telas na hora, sem depender do ciclo de vida da View.
-- **Imagens:** prefetch das próximas células e cache em memória das imagens já decodificadas.
+- **Imagens:** prefetch das próximas células e miniaturas redimensionadas para o tamanho da célula (hoje a imagem inteira, de 300×300, fica em memória).
 - **Detalhe enriquecido:** listar os nomes dos episódios (endpoint `/episode/[ids]`) e abrir o detalhe por deep link usando o ID.
 - **Modularização:** cada feature e o `Shared/` como Swift Packages locais, para o compilador garantir as dependências entre elas.
 - **Swift 6 / strict concurrency completa:** o código já usa `Sendable`, `actor`s e `@MainActor`. O próximo passo seria ativar o modo Swift 6 e resolver os avisos restantes.
