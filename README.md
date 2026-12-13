@@ -173,7 +173,9 @@ A correção atacou as duas pontas:
 - **Gerar menos requisições:** `ImageLoader` (um `actor`) substituiu o `AsyncImage`. Ele tem:
   - cache em memória das imagens já decodificadas (`NSCache`);
   - cache em disco com `.returnCacheDataElseLoad`, já que avatares não mudam;
-  - no máximo 4 downloads simultâneos, controlados por um `AsyncSemaphore`. Células que saem da tela antes da vez delas são canceladas e não baixam nada.
+  - no máximo 3 downloads simultâneos, controlados por um `AsyncSemaphore`. Células que saem da tela antes da vez delas são canceladas e não baixam nada;
+  - pausa global depois de um 429: todos os downloads esperam o cooldown, em vez de cada um continuar batendo no servidor e prolongar o bloqueio;
+  - nova tentativa pela própria célula (depois de 3s e 8s) enquanto ela está visível, antes de mostrar o ícone de erro. Se ela sai e volta para a tela depois de uma falha, a carga recomeça.
 
 ### Prefixo `RMCharacter`
 
@@ -189,7 +191,7 @@ A entidade se chama `RMCharacter` para não conflitar com `Swift.Character`.
 - **Debounce com cancelamento.** Cada tecla cancela a `Task` de busca pendente. Só a última, depois de 400 ms sem digitação, chega à rede.
 - **Proteções simples:** a paginação não dispara duas vezes (`isLoadingNextPage`), o botão de favorito fica desabilitado durante a gravação e a ViewModel ignora IDs repetidos ao juntar páginas.
 - **Persistência em `actor`s:** dois toques rápidos no favorito nunca gravam o arquivo ao mesmo tempo.
-- **Downloads de imagem limitados:** o `ImageLoader` usa um `AsyncSemaphore` para permitir no máximo 4 downloads ao mesmo tempo. A carga de cada avatar roda em `.task(id:)`, que é cancelada quando a célula sai da tela, e o cancelamento tira a tarefa da fila do semáforo. A decodificação (`byPreparingForDisplay`) acontece fora da main thread.
+- **Downloads de imagem limitados:** o `ImageLoader` usa um `AsyncSemaphore` para permitir no máximo 3 downloads ao mesmo tempo. A carga de cada avatar roda em `.task(id:)`, que é cancelada quando a célula sai da tela, e o cancelamento tira a tarefa da fila do semáforo. A decodificação (`byPreparingForDisplay`) acontece fora da main thread.
 
 ---
 
@@ -208,12 +210,12 @@ As mensagens vêm de `DomainError` (sem conexão, servidor instável, resposta i
 
 ## Testes
 
-**73 testes unitários** com XCTest, organizados por camada:
+**76 testes unitários** com XCTest, organizados por camada:
 
 | Camada | O que cobre |
 |---|---|
 | **Domain** | Normalização da query (trim e página mínima), toggle de favorito, ordem dos favoritos |
-| **Data** | `URLSessionHTTPClient` com `URLProtocolStub` (URL e query montadas, decodificação, status HTTP, sem conexão, JSON inválido); mapeamento a partir de JSON real da API; 404 vira página vazia; tradução de erros (incluindo 429 e `Retry-After`); retry com backoff (`RetryingHTTPClient`); endpoints com filtros; persistência de favoritos entre instâncias; cache offline (o que é e o que não é cacheado, fallback, reset na página 1); `ImageLoader` (cache em memória, dado inválido, retry em 429); `AsyncSemaphore` (espera, liberação e cancelamento) |
+| **Data** | `URLSessionHTTPClient` com `URLProtocolStub` (URL e query montadas, decodificação, status HTTP, sem conexão, JSON inválido); mapeamento a partir de JSON real da API; 404 vira página vazia; tradução de erros (incluindo 429 e `Retry-After`); retry com backoff (`RetryingHTTPClient`); endpoints com filtros; persistência de favoritos entre instâncias; cache offline (o que é e o que não é cacheado, fallback, reset na página 1); `ImageLoader` (cache em memória, dado inválido, retry e pausa global em 429); `AsyncSemaphore` (espera, liberação e cancelamento) |
 | **Presentation** | ViewModels da lista (estados, paginação, duplicados, erro no rodapé, busca com debounce e cancelamento, filtro, offline), do detalhe e de favoritos; navegação dos coordinators |
 
 **Abordagem:** mocks e spies escritos à mão (sem framework), injetados pelos protocolos. Para favoritos, uso uma implementação em memória que se comporta como a real, em vez de mocks com expectativas, o que deixa os testes menos acoplados à implementação. O debounce é injetado (`.zero` nos testes), então os testes não dependem de tempo real.
