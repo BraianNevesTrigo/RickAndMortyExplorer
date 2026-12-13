@@ -17,12 +17,12 @@ protocol FavoritesRepository: Sendable {
 /// funcionar sem rede.
 actor LocalFavoritesRepository: FavoritesRepository {
     private let store: JSONFileStore<[CharacterRecord]>
-    private let imageCache: (any FavoriteImageCaching)?
+    private let imageCache: FavoriteImageCaching?
     private var cachedFavorites: [RMCharacter]?
 
     init(
         fileURL: URL = StorageLocation.file(named: "favorites.json"),
-        imageCache: (any FavoriteImageCaching)? = nil
+        imageCache: FavoriteImageCaching? = nil
     ) {
         self.store = JSONFileStore(fileURL: fileURL)
         self.imageCache = imageCache

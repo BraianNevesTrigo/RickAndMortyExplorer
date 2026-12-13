@@ -10,10 +10,10 @@ protocol CharacterRepository: Sendable {
 /// Busca personagens na API e, para a lista sem filtros, mantém um cache local
 /// usado como fallback quando não há conexão.
 struct DefaultCharacterRepository: CharacterRepository {
-    private let client: any HTTPClient
-    private let cache: (any CharacterListCaching)?
+    private let client: HTTPClient
+    private let cache: CharacterListCaching?
 
-    init(client: any HTTPClient, cache: (any CharacterListCaching)? = nil) {
+    init(client: HTTPClient, cache: CharacterListCaching? = nil) {
         self.client = client
         self.cache = cache
     }

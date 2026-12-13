@@ -29,11 +29,11 @@ enum Sleepers {
 /// testada sem rede e trocada sem mexer no cliente. Só o 429 é repetido: outros erros
 /// (sem conexão, 5xx, decodificação) sobem direto para a tela tratar.
 struct RetryingHTTPClient: HTTPClient {
-    private let wrapped: any HTTPClient
+    private let wrapped: HTTPClient
     private let policy: RetryPolicy
     private let sleep: Sleeper
 
-    init(wrapping wrapped: any HTTPClient, policy: RetryPolicy = RetryPolicy(), sleep: @escaping Sleeper = Sleepers.live) {
+    init(wrapping wrapped: HTTPClient, policy: RetryPolicy = RetryPolicy(), sleep: @escaping Sleeper = Sleepers.live) {
         self.wrapped = wrapped
         self.policy = policy
         self.sleep = sleep

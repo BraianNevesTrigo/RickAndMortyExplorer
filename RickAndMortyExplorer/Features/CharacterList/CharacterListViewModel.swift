@@ -40,13 +40,13 @@ final class CharacterListViewModel {
     /// evitando que um resultado atrasado sobrescreva o atual.
     @ObservationIgnored private var generation = 0
 
-    private let fetchCharacters: any FetchCharactersUseCase
-    private let getFavoriteIDs: any GetFavoriteIDsUseCase
+    private let fetchCharacters: FetchCharactersUseCase
+    private let getFavoriteIDs: GetFavoriteIDsUseCase
     private let searchDebounce: Duration
 
     init(
-        fetchCharacters: any FetchCharactersUseCase,
-        getFavoriteIDs: any GetFavoriteIDsUseCase,
+        fetchCharacters: FetchCharactersUseCase,
+        getFavoriteIDs: GetFavoriteIDsUseCase,
         searchDebounce: Duration = .milliseconds(400)
     ) {
         self.fetchCharacters = fetchCharacters

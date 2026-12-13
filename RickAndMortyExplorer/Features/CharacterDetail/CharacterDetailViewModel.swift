@@ -11,13 +11,13 @@ final class CharacterDetailViewModel {
     private(set) var isUpdatingFavorite = false
     var isShowingFavoriteError = false
 
-    private let getFavoriteIDs: any GetFavoriteIDsUseCase
-    private let toggleFavorite: any ToggleFavoriteUseCase
+    private let getFavoriteIDs: GetFavoriteIDsUseCase
+    private let toggleFavorite: ToggleFavoriteUseCase
 
     init(
         character: RMCharacter,
-        getFavoriteIDs: any GetFavoriteIDsUseCase,
-        toggleFavorite: any ToggleFavoriteUseCase
+        getFavoriteIDs: GetFavoriteIDsUseCase,
+        toggleFavorite: ToggleFavoriteUseCase
     ) {
         self.character = character
         self.getFavoriteIDs = getFavoriteIDs

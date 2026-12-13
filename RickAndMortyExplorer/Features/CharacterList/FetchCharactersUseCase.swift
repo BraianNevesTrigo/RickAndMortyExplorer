@@ -6,9 +6,9 @@ protocol FetchCharactersUseCase: Sendable {
 
 /// Normaliza os parâmetros de busca antes de consultar o repositório.
 struct DefaultFetchCharactersUseCase: FetchCharactersUseCase {
-    private let repository: any CharacterRepository
+    private let repository: CharacterRepository
 
-    init(repository: any CharacterRepository) {
+    init(repository: CharacterRepository) {
         self.repository = repository
     }
 

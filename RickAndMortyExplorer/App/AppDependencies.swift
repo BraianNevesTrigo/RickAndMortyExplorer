@@ -3,14 +3,14 @@ import Foundation
 /// Composition root: o único lugar que conhece as implementações concretas.
 /// As camadas de apresentação recebem apenas os protocolos dos casos de uso.
 struct AppDependencies: Sendable {
-    let fetchCharacters: any FetchCharactersUseCase
-    let toggleFavorite: any ToggleFavoriteUseCase
-    let getFavorites: any GetFavoritesUseCase
-    let getFavoriteIDs: any GetFavoriteIDsUseCase
+    let fetchCharacters: FetchCharactersUseCase
+    let toggleFavorite: ToggleFavoriteUseCase
+    let getFavorites: GetFavoritesUseCase
+    let getFavoriteIDs: GetFavoriteIDsUseCase
 
     init(
-        characterRepository: any CharacterRepository,
-        favoritesRepository: any FavoritesRepository
+        characterRepository: CharacterRepository,
+        favoritesRepository: FavoritesRepository
     ) {
         fetchCharacters = DefaultFetchCharactersUseCase(repository: characterRepository)
         toggleFavorite = DefaultToggleFavoriteUseCase(repository: favoritesRepository)

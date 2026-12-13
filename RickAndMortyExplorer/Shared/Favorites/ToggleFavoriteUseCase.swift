@@ -7,9 +7,9 @@ protocol ToggleFavoriteUseCase: Sendable {
 }
 
 struct DefaultToggleFavoriteUseCase: ToggleFavoriteUseCase {
-    private let repository: any FavoritesRepository
+    private let repository: FavoritesRepository
 
-    init(repository: any FavoritesRepository) {
+    init(repository: FavoritesRepository) {
         self.repository = repository
     }
 

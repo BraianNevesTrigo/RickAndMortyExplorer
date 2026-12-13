@@ -16,10 +16,10 @@ final class FavoritesViewModel {
 
     @ObservationIgnored weak var navigator: FavoritesNavigating?
 
-    private let getFavorites: any GetFavoritesUseCase
-    private let toggleFavorite: any ToggleFavoriteUseCase
+    private let getFavorites: GetFavoritesUseCase
+    private let toggleFavorite: ToggleFavoriteUseCase
 
-    init(getFavorites: any GetFavoritesUseCase, toggleFavorite: any ToggleFavoriteUseCase) {
+    init(getFavorites: GetFavoritesUseCase, toggleFavorite: ToggleFavoriteUseCase) {
         self.getFavorites = getFavorites
         self.toggleFavorite = toggleFavorite
     }

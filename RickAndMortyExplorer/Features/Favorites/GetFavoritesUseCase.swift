@@ -5,9 +5,9 @@ protocol GetFavoritesUseCase: Sendable {
 }
 
 struct DefaultGetFavoritesUseCase: GetFavoritesUseCase {
-    private let repository: any FavoritesRepository
+    private let repository: FavoritesRepository
 
-    init(repository: any FavoritesRepository) {
+    init(repository: FavoritesRepository) {
         self.repository = repository
     }
 
