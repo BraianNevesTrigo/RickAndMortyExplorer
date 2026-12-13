@@ -29,22 +29,48 @@ final class ImageLoaderTests: XCTestCase {
         URLProtocolStub.stub(data: Data("not an image".utf8))
         let sut = ImageLoader(session: URLProtocolStub.makeSession())
 
-        await XCTAssertThrowsErrorAsync(try await sut.image(for: url))
+        await XCTAssertThrowsErrorAsync(try await sut.image(for: url)) { error in
+            XCTAssertEqual(error as? ImageLoaderError, .invalidImageData)
+        }
         XCTAssertNil(sut.cachedImage(for: url))
     }
 
-    func test_image_on429_retriesThenFails() async {
+    func test_image_on429_retriesThenFailsWithRateLimited() async {
         URLProtocolStub.stub(data: Data(), statusCode: 429)
         let recorder = SleepRecorder()
+        let fixedNow = Date()
         let sut = ImageLoader(
             session: URLProtocolStub.makeSession(),
-            policy: RetryPolicy(maxRetries: 2),
-            sleep: recorder.sleeper
+            policy: RetryPolicy(maxRetries: 2, baseDelay: 1, maxDelay: 10),
+            sleep: recorder.sleeper,
+            now: { fixedNow }
         )
 
-        await XCTAssertThrowsErrorAsync(try await sut.image(for: url))
+        await XCTAssertThrowsErrorAsync(try await sut.image(for: url)) { error in
+            XCTAssertEqual(error as? ImageLoaderError, .rateLimited)
+        }
         XCTAssertEqual(URLProtocolStub.receivedRequests.count, 3)
         XCTAssertEqual(recorder.delays, [1, 2])
+    }
+
+    func test_image_after429_otherDownloadsWaitForCooldown() async {
+        URLProtocolStub.stub(data: Data(), statusCode: 429, headers: ["Retry-After": "5"])
+        let recorder = SleepRecorder()
+        let fixedNow = Date()
+        let sut = ImageLoader(
+            session: URLProtocolStub.makeSession(),
+            policy: RetryPolicy(maxRetries: 0, baseDelay: 1, maxDelay: 10),
+            sleep: recorder.sleeper,
+            now: { fixedNow }
+        )
+        _ = try? await sut.image(for: url)
+
+        URLProtocolStub.stub(data: Self.pngData())
+        let otherURL = URL(string: "https://rickandmortyapi.com/api/character/avatar/2.jpeg")!
+        _ = try? await sut.image(for: otherURL)
+
+        XCTAssertEqual(recorder.delays, [5])
+        XCTAssertNotNil(sut.cachedImage(for: otherURL))
     }
 
     private static func pngData() -> Data {

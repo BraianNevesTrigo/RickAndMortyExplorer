@@ -43,6 +43,10 @@ struct CharacterAvatarView: View {
         }
     }
 
+    /// Esperas entre novas tentativas feitas pela própria célula, enquanto ela estiver visível.
+    /// Somam-se às tentativas do `ImageLoader` e cobrem rate limits mais longos.
+    private static let retryDelays: [Duration] = [.seconds(3), .seconds(8)]
+
     private func load() async {
         guard let url else {
             phase = .failed
@@ -51,12 +55,27 @@ struct CharacterAvatarView: View {
         if case .loaded = phase, loader.cachedImage(for: url) != nil {
             return
         }
-        do {
-            let image = try await loader.image(for: url)
-            phase = .loaded(image)
-        } catch {
-            if !Task.isCancelled {
-                phase = .failed
+        // Ao reaparecer depois de uma falha, volta a mostrar carregando e tenta de novo.
+        if case .failed = phase {
+            phase = .loading
+        }
+
+        var attempt = 0
+        while true {
+            do {
+                let image = try await loader.image(for: url)
+                phase = .loaded(image)
+                return
+            } catch {
+                // Célula saiu da tela: não é falha, a carga recomeça quando ela voltar.
+                guard !Task.isCancelled else { return }
+                guard attempt < Self.retryDelays.count else {
+                    phase = .failed
+                    return
+                }
+                try? await Task.sleep(for: Self.retryDelays[attempt])
+                guard !Task.isCancelled else { return }
+                attempt += 1
             }
         }
     }

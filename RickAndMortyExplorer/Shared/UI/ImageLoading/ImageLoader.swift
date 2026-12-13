@@ -1,20 +1,24 @@
 import UIKit
+import os
 
-enum ImageLoaderError: Error {
-    case invalidResponse
+enum ImageLoaderError: Error, Equatable {
+    case rateLimited
+    case invalidResponse(statusCode: Int)
+    case invalidImageData
 }
 
 /// Carrega as imagens dos personagens.
 ///
-/// Os avatares vêm do mesmo servidor da API, que tem rate limit. Com `AsyncImage`, cada
-/// célula disparava um download sem limite e baixava de novo ao reaparecer, e a
+/// Os avatares vêm do mesmo servidor da API, que tem rate limit por IP. Com `AsyncImage`,
+/// cada célula disparava um download sem limite e baixava de novo ao reaparecer, e a
 /// paginação começava a receber 429. Aqui:
 /// - **Cache em memória** (`NSCache`) das imagens já decodificadas: voltar a rolar não gera requisição.
 /// - **Cache em disco** (`URLCache` + `.returnCacheDataElseLoad`): avatares não mudam, então
 ///   o cache é usado mesmo entre execuções do app.
-/// - **No máximo 4 downloads simultâneos** (`AsyncSemaphore`); células que saem da tela
+/// - **No máximo 3 downloads simultâneos** (`AsyncSemaphore`); células que saem da tela
 ///   antes da vez delas são canceladas e não baixam nada.
-/// - **Retry em 429**, com a mesma política do cliente HTTP.
+/// - **Pausa global em 429**: quando um download recebe 429, *todos* esperam o tempo de
+///   cooldown antes da próxima requisição, em vez de cada um continuar batendo no servidor.
 actor ImageLoader {
     static let shared = ImageLoader()
 
@@ -25,17 +29,23 @@ actor ImageLoader {
     private let semaphore: AsyncSemaphore
     private let policy: RetryPolicy
     private let sleep: Sleeper
+    private let now: @Sendable () -> Date
+    private let logger = Logger(subsystem: "com.braianneves.RickAndMortyExplorer", category: "ImageLoader")
+    /// Até quando nenhum download deve sair, depois de um 429.
+    private var cooldownUntil: Date?
 
     init(
         session: URLSession = ImageLoader.makeSession(),
-        maxConcurrentDownloads: Int = 4,
-        policy: RetryPolicy = RetryPolicy(maxRetries: 2),
-        sleep: @escaping Sleeper = Sleepers.live
+        maxConcurrentDownloads: Int = 3,
+        policy: RetryPolicy = RetryPolicy(maxRetries: 4, baseDelay: 1, maxDelay: 10),
+        sleep: @escaping Sleeper = Sleepers.live,
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.session = session
         self.semaphore = AsyncSemaphore(value: maxConcurrentDownloads)
         self.policy = policy
         self.sleep = sleep
+        self.now = now
         memoryCache.countLimit = 300
     }
 
@@ -73,22 +83,49 @@ actor ImageLoader {
     private func download(_ url: URL) async throws -> UIImage {
         var retry = 0
         while true {
+            try await waitForCooldown()
+
             let (data, response) = try await session.data(from: url)
             let httpResponse = response as? HTTPURLResponse
             let statusCode = httpResponse?.statusCode ?? 200
 
-            if statusCode == 429, retry < policy.maxRetries {
+            if statusCode == 429 {
                 let retryAfter = httpResponse.flatMap { URLSessionHTTPClient.retryAfter(from: $0) }
-                try await sleep(policy.delay(forRetry: retry, retryAfter: retryAfter))
+                let delay = policy.delay(forRetry: retry, retryAfter: retryAfter)
+                startCooldown(seconds: delay)
+                guard retry < policy.maxRetries else {
+                    logger.error("Rate limit persistente para \(url.lastPathComponent, privacy: .public)")
+                    throw ImageLoaderError.rateLimited
+                }
+                logger.debug("429 em \(url.lastPathComponent, privacy: .public); nova tentativa em \(delay)s")
                 retry += 1
                 continue
             }
 
-            guard (200..<300).contains(statusCode), let image = UIImage(data: data) else {
-                throw ImageLoaderError.invalidResponse
+            guard (200..<300).contains(statusCode) else {
+                logger.error("Status \(statusCode) ao baixar \(url.lastPathComponent, privacy: .public)")
+                throw ImageLoaderError.invalidResponse(statusCode: statusCode)
+            }
+            guard let image = UIImage(data: data) else {
+                logger.error("Dados inválidos para \(url.lastPathComponent, privacy: .public)")
+                throw ImageLoaderError.invalidImageData
             }
             // Decodifica fora da main thread para não travar a rolagem.
             return await image.byPreparingForDisplay() ?? image
+        }
+    }
+
+    private func startCooldown(seconds: TimeInterval) {
+        let until = now().addingTimeInterval(seconds)
+        if let current = cooldownUntil, current > until { return }
+        cooldownUntil = until
+    }
+
+    private func waitForCooldown() async throws {
+        guard let until = cooldownUntil else { return }
+        let remaining = until.timeIntervalSince(now())
+        if remaining > 0 {
+            try await sleep(remaining)
         }
     }
 }
