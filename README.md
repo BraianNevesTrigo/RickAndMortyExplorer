@@ -61,7 +61,7 @@ Não há passo de instalação de dependências. O projeto usa as pastas sincron
 ### Opcionais (também entregues)
 
 - **Filtro por status:** menu na toolbar (Todos / Vivo / Morto / Desconhecido), combinável com a busca e mantido na paginação.
-- **Offline:** a última lista carregada (sem filtros) fica em cache. Sem conexão, ela aparece com um banner avisando que os dados são do cache. A aba de favoritos funciona 100% offline, porque guarda o personagem completo.
+- **Offline:** a última lista carregada (sem filtros) fica em cache. Sem conexão, ela aparece com um banner avisando que os dados são do cache. A aba de favoritos funciona 100% offline: guarda o personagem completo e também a imagem, num armazenamento que o sistema não apaga.
 - **Acessibilidade:** células lidas pelo VoiceOver como um único elemento ("Rick Sanchez, Vivo, Human, Favorito"), botão de favorito com rótulo que muda conforme o estado, títulos marcados como cabeçalho, `@ScaledMetric` e layout vertical da célula em tamanhos de fonte de acessibilidade, ação de acessibilidade para remover favorito sem precisar do swipe.
 
 ### Extras pequenos
@@ -175,6 +175,7 @@ A correção atacou as duas pontas:
   - cache em disco com `.returnCacheDataElseLoad`, já que avatares não mudam;
   - no máximo 3 downloads simultâneos, controlados por um `AsyncSemaphore`. Células que saem da tela antes da vez delas são canceladas e não baixam nada;
   - pausa global depois de um 429: todos os downloads esperam o cooldown, em vez de cada um continuar batendo no servidor e prolongar o bloqueio;
+  - imagens dos favoritos fixadas em disco (`OfflineImageStore`, em Application Support). Ao favoritar, a imagem é guardada (reaproveitando o cache HTTP ou a imagem em memória, sem baixar de novo); ao desfavoritar, é apagada. O `ImageLoader` consulta essas imagens antes da rede. O `URLCache` sozinho não bastava: é um cache que o sistema pode limpar a qualquer momento;
   - nova tentativa pela própria célula (depois de 3s e 8s) enquanto ela está visível, antes de mostrar o ícone de erro. Se ela sai e volta para a tela depois de uma falha, a carga recomeça.
 
 ### Prefixo `RMCharacter`
@@ -210,12 +211,12 @@ As mensagens vêm de `DomainError` (sem conexão, servidor instável, resposta i
 
 ## Testes
 
-**76 testes unitários** com XCTest, organizados por camada:
+**82 testes unitários** com XCTest, organizados por camada:
 
 | Camada | O que cobre |
 |---|---|
 | **Domain** | Normalização da query (trim e página mínima), toggle de favorito, ordem dos favoritos |
-| **Data** | `URLSessionHTTPClient` com `URLProtocolStub` (URL e query montadas, decodificação, status HTTP, sem conexão, JSON inválido); mapeamento a partir de JSON real da API; 404 vira página vazia; tradução de erros (incluindo 429 e `Retry-After`); retry com backoff (`RetryingHTTPClient`); endpoints com filtros; persistência de favoritos entre instâncias; cache offline (o que é e o que não é cacheado, fallback, reset na página 1); `ImageLoader` (cache em memória, dado inválido, retry e pausa global em 429); `AsyncSemaphore` (espera, liberação e cancelamento) |
+| **Data** | `URLSessionHTTPClient` com `URLProtocolStub` (URL e query montadas, decodificação, status HTTP, sem conexão, JSON inválido); mapeamento a partir de JSON real da API; 404 vira página vazia; tradução de erros (incluindo 429 e `Retry-After`); retry com backoff (`RetryingHTTPClient`); endpoints com filtros; persistência de favoritos entre instâncias; cache offline (o que é e o que não é cacheado, fallback, reset na página 1); `ImageLoader` (cache em memória, dado inválido, retry e pausa global em 429, imagem fixada carregando offline); imagens dos favoritos fixadas e removidas junto com o favorito; `AsyncSemaphore` (espera, liberação e cancelamento) |
 | **Presentation** | ViewModels da lista (estados, paginação, duplicados, erro no rodapé, busca com debounce e cancelamento, filtro, offline), do detalhe e de favoritos; navegação dos coordinators |
 
 **Abordagem:** mocks e spies escritos à mão (sem framework), injetados pelos protocolos. Para favoritos, uso uma implementação em memória que se comporta como a real, em vez de mocks com expectativas, o que deixa os testes menos acoplados à implementação. O debounce é injetado (`.zero` nos testes), então os testes não dependem de tempo real.
@@ -257,7 +258,7 @@ RickAndMortyExplorer/
 ├── Shared/
 │   ├── Domain/                   # Entidades (RMCharacter, CharacterQuery…) e DomainError
 │   ├── Favorites/                # FavoritesRepository + LocalFavoritesRepository,
-│   │                             # ToggleFavoriteUseCase, GetFavoriteIDsUseCase
+│   │                             # ToggleFavoriteUseCase, GetFavoriteIDsUseCase, FavoriteImageCaching
 │   ├── Network/                  # HTTPClient, RetryingHTTPClient, Endpoint, APIError
 │   ├── Data/                     # DTOs, mapper e formato persistido (CharacterRecord)
 │   ├── Persistence/              # JSONFileStore
@@ -279,7 +280,7 @@ RickAndMortyExplorerTests/        # Espelha a estrutura do app
 
 ## Suposições
 
-- **Favoritos guardam um "retrato" do personagem** no momento em que foram salvos. Eles não são atualizados se a API mudar, o que é aceitável para dados de uma série e permite usar a aba offline.
+- **Favoritos guardam um "retrato" do personagem** (dados e imagem) no momento em que foram salvos. Eles não são atualizados se a API mudar, o que é aceitável para dados de uma série e permite usar a aba offline.
 - **O cache offline cobre só a lista sem busca e sem filtro.** Cachear cada busca ocuparia espaço sem benefício real e poderia mostrar resultados de outra busca quando offline.
 - **Ordem dos favoritos:** do mais recente para o mais antigo.
 - **Textos em português**, já que o público do desafio é brasileiro. Ficaram como literais no código (ver limitações).
