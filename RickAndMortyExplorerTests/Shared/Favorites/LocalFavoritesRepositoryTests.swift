@@ -57,4 +57,46 @@ final class LocalFavoritesRepositoryTests: XCTestCase {
         XCTAssertFalse(isFirstFavorite)
         XCTAssertTrue(isSecondFavorite)
     }
+
+    // MARK: - Imagens
+
+    func test_add_pinsCharacterImage() async throws {
+        let imageCache = FavoriteImageCacheSpy()
+        let sut = LocalFavoritesRepository(fileURL: fileURL, imageCache: imageCache)
+        let character = RMCharacter.fixture(id: 1)
+
+        try await sut.add(character)
+
+        let pinned = await imageCache.pinnedURLs
+        XCTAssertEqual(pinned, [character.imageURL!])
+    }
+
+    func test_remove_unpinsCharacterImage() async throws {
+        let imageCache = FavoriteImageCacheSpy()
+        let sut = LocalFavoritesRepository(fileURL: fileURL, imageCache: imageCache)
+        let character = RMCharacter.fixture(id: 1)
+        try await sut.add(character)
+
+        try await sut.remove(id: 1)
+
+        let unpinned = await imageCache.unpinnedURLs
+        XCTAssertEqual(unpinned, [character.imageURL!])
+    }
+
+    func test_firstLoad_pinsImagesOfExistingFavorites() async throws {
+        try await LocalFavoritesRepository(fileURL: fileURL).add(.fixture(id: 7))
+        let imageCache = FavoriteImageCacheSpy()
+        let sut = LocalFavoritesRepository(fileURL: fileURL, imageCache: imageCache)
+
+        _ = try await sut.allFavorites()
+
+        // A fixação roda em segundo plano; espera até 1s.
+        for _ in 0..<20 {
+            let hasPinned = await !imageCache.pinnedURLs.isEmpty
+            if hasPinned { break }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let pinned = await imageCache.pinnedURLs
+        XCTAssertEqual(pinned, [RMCharacter.fixture(id: 7).imageURL!])
+    }
 }

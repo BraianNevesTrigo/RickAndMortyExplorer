@@ -22,7 +22,7 @@ struct AppDependencies: Sendable {
         let client = RetryingHTTPClient(wrapping: URLSessionHTTPClient())
         return AppDependencies(
             characterRepository: DefaultCharacterRepository(client: client, cache: FileCharacterListCache()),
-            favoritesRepository: LocalFavoritesRepository()
+            favoritesRepository: LocalFavoritesRepository(imageCache: ImageLoader.shared)
         )
     }
 }
