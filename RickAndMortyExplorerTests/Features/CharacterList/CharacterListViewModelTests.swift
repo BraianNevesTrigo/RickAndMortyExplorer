@@ -141,6 +141,32 @@ final class CharacterListViewModelTests: XCTestCase {
         XCTAssertNotNil(sut.nextPageErrorMessage)
     }
 
+    func test_showsPaginationFooter_whileThereIsANextPage() async {
+        fetchCharacters.results = [
+            .success(.fixture(ids: 1...20, hasNextPage: true)),
+            .success(.fixture(ids: 21...40, hasNextPage: false))
+        ]
+
+        await sut.onAppear()
+        XCTAssertTrue(sut.showsPaginationFooter)
+
+        await sut.loadNextPage()
+        XCTAssertFalse(sut.showsPaginationFooter)
+    }
+
+    func test_showsPaginationFooter_isHiddenWhenNextPageFails() async {
+        fetchCharacters.results = [
+            .success(.fixture(ids: 1...20, hasNextPage: true)),
+            .failure(DomainError.noConnection)
+        ]
+
+        await sut.onAppear()
+        await sut.loadNextPage()
+
+        XCTAssertFalse(sut.showsPaginationFooter)
+        XCTAssertNotNil(sut.nextPageErrorMessage)
+    }
+
     // MARK: - Busca
 
     func test_search_reloadsFirstPageWithName() async {

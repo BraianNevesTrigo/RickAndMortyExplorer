@@ -113,10 +113,18 @@ struct CharacterListView: View {
 
     @ViewBuilder
     private var paginationFooter: some View {
-        if viewModel.isLoadingNextPage {
+        if viewModel.showsPaginationFooter {
             ProgressView()
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
                 .listRowSeparator(.hidden)
+                // Nova identidade a cada página: contorna o bug do SwiftUI em que um
+                // ProgressView reaproveitado numa List fica invisível.
+                .id(viewModel.characters.count)
+                .accessibilityLabel("Carregando mais personagens")
+                .onAppear {
+                    viewModel.onPaginationFooterAppear()
+                }
         } else if let message = viewModel.nextPageErrorMessage {
             VStack(spacing: 8) {
                 Text(message)

@@ -27,6 +27,7 @@ final class CharacterListViewModel {
     private(set) var favoriteIDs: Set<Int> = []
     private(set) var isLoadingNextPage = false
     private(set) var nextPageErrorMessage: String?
+    private(set) var hasNextPage = false
     private(set) var selectedStatus: CharacterStatus?
     /// Indica que a lista exibida veio do cache por falta de conexão.
     private(set) var isShowingCachedData = false
@@ -35,7 +36,6 @@ final class CharacterListViewModel {
     @ObservationIgnored weak var navigator: CharacterListNavigating?
     @ObservationIgnored private(set) var searchTask: Task<Void, Never>?
     @ObservationIgnored private var currentPage = 1
-    @ObservationIgnored private var hasNextPage = false
     /// Incrementado a cada nova busca. Respostas de buscas antigas são descartadas,
     /// evitando que um resultado atrasado sobrescreva o atual.
     @ObservationIgnored private var generation = 0
@@ -73,8 +73,23 @@ final class CharacterListViewModel {
         }
     }
 
+    /// Indica se o rodapé de "carregando mais" deve aparecer.
+    /// Fica visível enquanto houver próxima página, e não só durante a requisição,
+    /// para o usuário nunca chegar ao fim da lista achando que acabou.
+    var showsPaginationFooter: Bool {
+        state == .loaded && hasNextPage && nextPageErrorMessage == nil
+    }
+
+    /// Pede a próxima página um pouco antes do fim (últimos `prefetchDistance` itens),
+    /// para a lista quase nunca chegar a mostrar o rodapé carregando.
     func onItemAppear(_ character: RMCharacter) {
-        guard character.id == characters.last?.id else { return }
+        let prefetchDistance = 5
+        guard characters.suffix(prefetchDistance).contains(where: { $0.id == character.id }) else { return }
+        Task { await loadNextPage() }
+    }
+
+    /// Chamado quando o rodapé aparece na tela.
+    func onPaginationFooterAppear() {
         Task { await loadNextPage() }
     }
 
