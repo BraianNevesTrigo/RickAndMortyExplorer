@@ -149,11 +149,15 @@ O domínio não importa SwiftUI nem faz rede, então as regras ficam isoladas e 
 
 O cliente (`URLSessionHTTPClient`) é uma `struct` sem estado mutável, portanto `Sendable`. Usa `URLSession.data(for:)` e um `Endpoint` que monta a `URLRequest`. Erros são classificados em `APIError` (sem conexão, status HTTP, decodificação…) e o cancelamento (`URLError.cancelled`) é propagado como `CancellationError`, que a apresentação ignora em vez de mostrar como erro.
 
+A sessão usa **timeout de 15s** (o padrão é 60s). Numa rede ruim, o timeout vira `.noConnection` e a lista cai no cache offline, em vez de deixar o usuário um minuto esperando.
+
 O caso **404 em busca sem resultado** é tratado no repositório: a API responde 404 quando nada é encontrado, mas para o app isso é uma lista vazia, não uma falha.
 
 ### Persistência: arquivo JSON em vez de SwiftData/Core Data
 
 Favoritos e cache são poucos registros, sem consultas nem relacionamentos. Um arquivo JSON em Application Support, gravado com escrita atômica, resolve com muito menos complexidade e é trivial de testar (cada teste usa um diretório temporário). O acesso fica dentro de `actor`s (`LocalFavoritesRepository`, `FileCharacterListCache`), o que serializa leituras e escritas.
+
+O que pode ser baixado de novo (cache da lista e imagens) é marcado com `isExcludedFromBackup`, seguindo as regras de armazenamento da Apple; os favoritos, que são dados do usuário, continuam no backup do iCloud.
 
 Os dados salvos usam um tipo próprio (`CharacterRecord`), separado da entidade de domínio, para que mudanças na entidade não quebrem o que já está no disco.
 
@@ -171,7 +175,7 @@ A correção atacou as duas pontas:
 
 - **Tratar o 429:** `RetryingHTTPClient` é um decorator do `HTTPClient` que repete a requisição até 3 vezes. Ele respeita o header `Retry-After` ou, sem ele, usa backoff exponencial (1s, 2s, 4s, até 10s). Só o 429 é repetido. Se as tentativas acabarem, a tela mostra uma mensagem específica (`DomainError.rateLimited`).
 - **Gerar menos requisições:** `ImageLoader` (um `actor`) substituiu o `AsyncImage`, com uma regra só: **toda imagem baixada é salva em disco e nunca mais é pedida à API**, com ou sem internet. A ordem de busca é memória (`NSCache`) → disco → rede.
-  - **Disco:** `ImageFileStore`, um arquivo por imagem em Application Support, com a URL da imagem como chave. O conjunto de avatares é finito (uns 826, cerca de 20 MB no máximo), então não precisa de limpeza. O mesmo armazenamento atende a lista, o detalhe e os favoritos, inclusive offline.
+  - **Disco:** `ImageFileStore`, um arquivo por imagem em Application Support, com a URL da imagem como chave. O conjunto de avatares é finito (uns 826, cerca de 20 MB no máximo), então não precisa de limpeza. A pasta fica fora do backup do iCloud, porque as imagens podem ser baixadas de novo. O mesmo armazenamento atende a lista, o detalhe e os favoritos, inclusive offline.
   - **Limite de downloads simultâneos:** feito pela própria `URLSession` (`httpMaximumConnectionsPerHost = 3`). Downloads de células que saem da tela são cancelados junto com a `.task` da célula.
   - **Retry em 429:** usa a mesma `RetryPolicy` das requisições da API.
 
@@ -210,7 +214,7 @@ As mensagens vêm de `DomainError` (sem conexão, servidor instável, rate limit
 
 ## Testes
 
-**77 testes unitários** com XCTest, organizados por camada:
+**80 testes unitários** com XCTest, organizados por camada:
 
 | Camada | O que cobre |
 |---|---|
