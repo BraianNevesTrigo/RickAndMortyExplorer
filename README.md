@@ -61,12 +61,12 @@ Não há passo de instalação de dependências. O projeto usa as pastas sincron
 ### Opcionais (também entregues)
 
 - **Filtro por status:** menu na toolbar (Todos / Vivo / Morto / Desconhecido), combinável com a busca e mantido na paginação.
-- **Offline:** a última lista carregada (sem filtros) fica em cache. Sem conexão, ela aparece com um banner avisando que os dados são do cache. A aba de favoritos funciona 100% offline: guarda o personagem completo e também a imagem, num armazenamento que o sistema não apaga.
+- **Offline:** a última lista carregada (sem filtros) fica em cache. Sem conexão, ela aparece com um banner avisando que os dados são do cache. A aba de favoritos funciona 100% offline. As imagens já vistas ficam salvas em disco, então aparecem nos dois casos.
 - **Acessibilidade:** células lidas pelo VoiceOver como um único elemento ("Rick Sanchez, Vivo, Human, Favorito"), botão de favorito com rótulo que muda conforme o estado, títulos marcados como cabeçalho, `@ScaledMetric` e layout vertical da célula em tamanhos de fonte de acessibilidade, ação de acessibilidade para remover favorito sem precisar do swipe.
 
 ### Extras pequenos
 
-Pull-to-refresh na lista, remoção de favorito por swipe, retry automático em rate limit (429) e carregador de imagens com cache e limite de downloads simultâneos.
+Pull-to-refresh na lista, remoção de favorito por swipe, retry automático em rate limit (429) e imagens salvas em disco depois do primeiro download.
 
 ---
 
@@ -170,13 +170,12 @@ Durante os testes, a rolagem da lista passou a receber **429 Too Many Requests**
 A correção atacou as duas pontas:
 
 - **Tratar o 429:** `RetryingHTTPClient` é um decorator do `HTTPClient` que repete a requisição até 3 vezes. Ele respeita o header `Retry-After` ou, sem ele, usa backoff exponencial (1s, 2s, 4s, até 10s). Só o 429 é repetido. Se as tentativas acabarem, a tela mostra uma mensagem específica (`DomainError.rateLimited`).
-- **Gerar menos requisições:** `ImageLoader` (um `actor`) substituiu o `AsyncImage`. Ele tem:
-  - cache em memória das imagens já decodificadas (`NSCache`);
-  - cache em disco com `.returnCacheDataElseLoad`, já que avatares não mudam;
-  - no máximo 3 downloads simultâneos, controlados por um `AsyncSemaphore`. Células que saem da tela antes da vez delas são canceladas e não baixam nada;
-  - pausa global depois de um 429: todos os downloads esperam o cooldown, em vez de cada um continuar batendo no servidor e prolongar o bloqueio;
-  - imagens dos favoritos fixadas em disco (`OfflineImageStore`, em Application Support). Ao favoritar, a imagem é guardada (reaproveitando o cache HTTP ou a imagem em memória, sem baixar de novo); ao desfavoritar, é apagada. O `ImageLoader` consulta essas imagens antes da rede. O `URLCache` sozinho não bastava: é um cache que o sistema pode limpar a qualquer momento;
-  - nova tentativa pela própria célula (depois de 3s e 8s) enquanto ela está visível, antes de mostrar o ícone de erro. Se ela sai e volta para a tela depois de uma falha, a carga recomeça.
+- **Gerar menos requisições:** `ImageLoader` (um `actor`) substituiu o `AsyncImage`, com uma regra só: **toda imagem baixada é salva em disco e nunca mais é pedida à API**, com ou sem internet. A ordem de busca é memória (`NSCache`) → disco → rede.
+  - **Disco:** `ImageFileStore`, um arquivo por imagem em Application Support, com a URL da imagem como chave. O conjunto de avatares é finito (uns 826, cerca de 20 MB no máximo), então não precisa de limpeza. O mesmo armazenamento atende a lista, o detalhe e os favoritos, inclusive offline.
+  - **Limite de downloads simultâneos:** feito pela própria `URLSession` (`httpMaximumConnectionsPerHost = 3`). Downloads de células que saem da tela são cancelados junto com a `.task` da célula.
+  - **Retry em 429:** usa a mesma `RetryPolicy` das requisições da API.
+
+Uma primeira versão tinha mais peças: semáforo próprio, dois caches em disco (`URLCache` e outro só para favoritos), pausa global e novas tentativas na célula. Ela foi simplificada para a regra acima, que é mais fácil de entender, cobre o offline completo e reduz ainda mais as requisições.
 
 ### Prefixo `RMCharacter`
 
@@ -192,7 +191,7 @@ A entidade se chama `RMCharacter` para não conflitar com `Swift.Character`.
 - **Debounce com cancelamento.** Cada tecla cancela a `Task` de busca pendente. Só a última, depois de 400 ms sem digitação, chega à rede.
 - **Proteções simples:** a paginação não dispara duas vezes (`isLoadingNextPage`), o botão de favorito fica desabilitado durante a gravação e a ViewModel ignora IDs repetidos ao juntar páginas.
 - **Persistência em `actor`s:** dois toques rápidos no favorito nunca gravam o arquivo ao mesmo tempo.
-- **Downloads de imagem limitados:** o `ImageLoader` usa um `AsyncSemaphore` para permitir no máximo 3 downloads ao mesmo tempo. A carga de cada avatar roda em `.task(id:)`, que é cancelada quando a célula sai da tela, e o cancelamento tira a tarefa da fila do semáforo. A decodificação (`byPreparingForDisplay`) acontece fora da main thread.
+- **Imagens:** o `ImageLoader` é um `actor`, e a leitura e gravação em disco acontecem fora da main thread, assim como a decodificação (`byPreparingForDisplay`). A carga de cada avatar roda em `.task(id:)`: quando a célula sai da tela, a task é cancelada e o download também.
 
 ---
 
@@ -211,12 +210,12 @@ As mensagens vêm de `DomainError` (sem conexão, servidor instável, rate limit
 
 ## Testes
 
-**84 testes unitários** com XCTest, organizados por camada:
+**77 testes unitários** com XCTest, organizados por camada:
 
 | Camada | O que cobre |
 |---|---|
 | **Domain** | Normalização da query (trim e página mínima), toggle de favorito, ordem dos favoritos |
-| **Data** | `URLSessionHTTPClient` com `URLProtocolStub` (URL e query montadas, decodificação, status HTTP, sem conexão, JSON inválido); mapeamento a partir de JSON real da API; 404 vira página vazia; tradução de erros (incluindo 429 e `Retry-After`); retry com backoff (`RetryingHTTPClient`); endpoints com filtros; persistência de favoritos entre instâncias; cache offline (o que é e o que não é cacheado, fallback, reset na página 1); `ImageLoader` (cache em memória, dado inválido, retry e pausa global em 429, imagem fixada carregando offline); imagens dos favoritos fixadas e removidas junto com o favorito; `AsyncSemaphore` (espera, liberação e cancelamento) |
+| **Data** | `URLSessionHTTPClient` com `URLProtocolStub` (URL e query montadas, decodificação, status HTTP, sem conexão, JSON inválido); mapeamento a partir de JSON real da API; 404 vira página vazia; tradução de erros (incluindo 429 e `Retry-After`); retry com backoff (`RetryingHTTPClient`); endpoints com filtros; persistência de favoritos entre instâncias; cache offline (o que é e o que não é cacheado, fallback, reset na página 1); `ImageLoader` (um download por imagem, imagem salva em disco usada sem rede numa nova sessão, arquivo corrompido baixado de novo, dado inválido, retry e `Retry-After` em 429) |
 | **Presentation** | ViewModels da lista (estados, paginação, duplicados, erro no rodapé, busca com debounce e cancelamento, filtro, offline), do detalhe e de favoritos; navegação dos coordinators |
 
 **Abordagem:** mocks e spies escritos à mão (sem framework), injetados pelos protocolos. Para favoritos, uso uma implementação em memória que se comporta como a real, em vez de mocks com expectativas, o que deixa os testes menos acoplados à implementação. O debounce é injetado (`.zero` nos testes), então os testes não dependem de tempo real.
@@ -258,13 +257,12 @@ RickAndMortyExplorer/
 ├── Shared/
 │   ├── Domain/                   # Entidades (RMCharacter, CharacterQuery…) e DomainError
 │   ├── Favorites/                # FavoritesRepository + LocalFavoritesRepository,
-│   │                             # ToggleFavoriteUseCase, GetFavoriteIDsUseCase, FavoriteImageCaching
+│   │                             # ToggleFavoriteUseCase, GetFavoriteIDsUseCase
 │   ├── Network/                  # HTTPClient, RetryingHTTPClient, Endpoint, APIError
 │   ├── Data/                     # DTOs, mapper e formato persistido (CharacterRecord)
 │   ├── Persistence/              # JSONFileStore
 │   ├── Navigation/               # Protocolo base Coordinator
-│   ├── Concurrency/              # AsyncSemaphore
-│   └── UI/                       # Componentes, ImageLoader, formatação e mensagens de erro
+│   └── UI/                       # Componentes, ImageLoader + ImageFileStore, formatação e mensagens de erro
 └── Resources/
 
 RickAndMortyExplorerTests/        # Espelha a estrutura do app
@@ -292,7 +290,7 @@ RickAndMortyExplorerTests/        # Espelha a estrutura do app
 - **Localização:** mover os textos para um String Catalog (`Localizable.xcstrings`) e adicionar inglês.
 - **Testes de UI e snapshot:** XCUITest para o fluxo principal (buscar → abrir detalhe → favoritar → ver na aba) e snapshots dos estados de cada tela, incluindo fontes de acessibilidade e modo escuro.
 - **Sincronização reativa de favoritos:** hoje a lista e a aba de favoritos recarregam ao reaparecer. Um stream de mudanças (`AsyncStream`) no repositório atualizaria todas as telas na hora, sem depender do ciclo de vida da View.
-- **Imagens:** prefetch das próximas células e miniaturas redimensionadas para o tamanho da célula (hoje a imagem inteira, de 300×300, fica em memória).
+- **Imagens:** prefetch das próximas células, miniaturas redimensionadas para o tamanho da célula (hoje a imagem inteira, de 300×300, fica em memória) e, se a API passasse a ter imagens que mudam, uma política de expiração do cache em disco.
 - **Detalhe enriquecido:** listar os nomes dos episódios (endpoint `/episode/[ids]`) e abrir o detalhe por deep link usando o ID.
 - **Modularização:** cada feature e o `Shared/` como Swift Packages locais, para o compilador garantir as dependências entre elas.
 - **Swift 6 / strict concurrency completa:** o código já usa `Sendable`, `actor`s e `@MainActor`. O próximo passo seria ativar o modo Swift 6 e resolver os avisos restantes.
