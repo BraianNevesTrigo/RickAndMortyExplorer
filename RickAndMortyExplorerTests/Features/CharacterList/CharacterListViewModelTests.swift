@@ -90,6 +90,34 @@ final class CharacterListViewModelTests: XCTestCase {
         XCTAssertEqual(sut.characters.count, 3)
     }
 
+    func test_refresh_onFailure_keepsListAndShowsBanner() async {
+        fetchCharacters.results = [
+            .success(.fixture(ids: 1...20, hasNextPage: true)),
+            .failure(DomainError.server)
+        ]
+        await sut.onAppear()
+
+        await sut.refresh()
+
+        XCTAssertEqual(sut.state, .loaded)
+        XCTAssertEqual(sut.characters.count, 20)
+        XCTAssertEqual(sut.refreshErrorMessage, ErrorMessage.text(for: DomainError.server))
+    }
+
+    func test_refresh_afterFailure_clearsBannerOnSuccess() async {
+        fetchCharacters.results = [
+            .success(.fixture(ids: 1...20)),
+            .failure(DomainError.server),
+            .success(.fixture(ids: 1...20))
+        ]
+        await sut.onAppear()
+        await sut.refresh()
+
+        await sut.refresh()
+
+        XCTAssertNil(sut.refreshErrorMessage)
+    }
+
     // MARK: - Paginação
 
     func test_loadNextPage_appendsNextPage() async {

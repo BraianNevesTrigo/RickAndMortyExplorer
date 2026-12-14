@@ -102,8 +102,10 @@ struct CharacterListView: View {
         }
         .listStyle(.plain)
         .safeAreaInset(edge: .top) {
-            if viewModel.isShowingCachedData {
-                OfflineBanner()
+            if let message = viewModel.refreshErrorMessage {
+                ListBanner(text: message, systemImage: "exclamationmark.triangle")
+            } else if viewModel.isShowingCachedData {
+                ListBanner(text: "Você está offline. Mostrando a última lista carregada.", systemImage: "wifi.slash")
             }
         }
         .refreshable {
@@ -141,9 +143,12 @@ struct CharacterListView: View {
     }
 }
 
-private struct OfflineBanner: View {
+private struct ListBanner: View {
+    let text: String
+    let systemImage: String
+
     var body: some View {
-        Label("Você está offline. Mostrando a última lista carregada.", systemImage: "wifi.slash")
+        Label(text, systemImage: systemImage)
             .font(.footnote.weight(.medium))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)

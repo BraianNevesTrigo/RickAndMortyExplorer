@@ -31,6 +31,9 @@ final class CharacterListViewModel {
     private(set) var selectedStatus: CharacterStatus?
     /// Indica que a lista exibida veio do cache por falta de conexão.
     private(set) var isShowingCachedData = false
+    /// Erro de um pull-to-refresh que falhou com a lista já na tela.
+    /// A lista é mantida e o erro aparece num aviso, em vez de substituir tudo pela tela de erro.
+    private(set) var refreshErrorMessage: String?
     var searchText = ""
 
     @ObservationIgnored weak var navigator: CharacterListNavigating?
@@ -126,6 +129,7 @@ final class CharacterListViewModel {
         }
         isLoadingNextPage = false
         nextPageErrorMessage = nil
+        refreshErrorMessage = nil
 
         do {
             let page = try await fetchCharacters.execute(CharacterQuery(name: searchText, status: selectedStatus, page: 1))
@@ -137,6 +141,10 @@ final class CharacterListViewModel {
             state = characters.isEmpty ? .empty : .loaded
         } catch {
             guard requestGeneration == generation, !(error is CancellationError) else { return }
+            if !showsLoading, state == .loaded, !characters.isEmpty {
+                refreshErrorMessage = ErrorMessage.text(for: error)
+                return
+            }
             characters = []
             isShowingCachedData = false
             state = .error(ErrorMessage.text(for: error))
