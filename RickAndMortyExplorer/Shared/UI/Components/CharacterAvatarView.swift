@@ -43,6 +43,10 @@ struct CharacterAvatarView: View {
         }
     }
 
+    /// Esperas entre novas tentativas enquanto a célula está visível. Cobre falhas
+    /// passageiras (rate limit, rede instável) sem deixar a célula presa no erro.
+    private static let retryDelays: [Duration] = [.seconds(2), .seconds(5)]
+
     private func load() async {
         guard let url else {
             phase = .failed
@@ -53,13 +57,22 @@ struct CharacterAvatarView: View {
             return
         }
         phase = .loading
-        do {
-            let image = try await loader.image(for: url)
-            phase = .loaded(image)
-        } catch {
-            // Célula saiu da tela: não é falha, a carga recomeça quando ela voltar.
-            if !Task.isCancelled {
-                phase = .failed
+        var attempt = 0
+        while true {
+            do {
+                let image = try await loader.image(for: url)
+                phase = .loaded(image)
+                return
+            } catch {
+                // Célula saiu da tela: não é falha, a carga recomeça quando ela voltar.
+                guard !Task.isCancelled else { return }
+                guard attempt < Self.retryDelays.count else {
+                    phase = .failed
+                    return
+                }
+                try? await Task.sleep(for: Self.retryDelays[attempt])
+                guard !Task.isCancelled else { return }
+                attempt += 1
             }
         }
     }

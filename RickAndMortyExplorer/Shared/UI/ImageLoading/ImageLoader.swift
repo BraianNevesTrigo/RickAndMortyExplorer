@@ -46,7 +46,9 @@ actor ImageLoader {
         let configuration = URLSessionConfiguration.default
         // Fila nativa da URLSession: no máximo 3 downloads ao mesmo tempo.
         configuration.httpMaximumConnectionsPerHost = 3
-        configuration.timeoutIntervalForRequest = 15
+        // Sem o timeout curto da API: o relógio do timeout corre enquanto a requisição
+        // espera na fila das 3 conexões, e com a lista cheia as últimas imagens falhariam
+        // só por esperar a vez. Fica o padrão da URLSession (60s).
         // O cache em disco é o ImageFileStore; não precisa de um segundo.
         configuration.urlCache = nil
         return URLSession(configuration: configuration)
@@ -65,7 +67,15 @@ actor ImageLoader {
             return image
         }
 
-        let data = try await download(url)
+        let data: Data
+        do {
+            data = try await download(url)
+        } catch {
+            if !Task.isCancelled {
+                logger.error("Falha ao baixar \(url.lastPathComponent, privacy: .public): \(String(describing: error), privacy: .public)")
+            }
+            throw error
+        }
         try? fileStore.save(data, for: url)
         guard let image = await decode(data) else {
             throw ImageLoaderError.invalidImageData
