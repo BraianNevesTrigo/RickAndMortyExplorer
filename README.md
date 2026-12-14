@@ -181,7 +181,7 @@ A correção atacou as duas pontas:
   - **Sem o timeout de 15s da API:** o relógio do timeout corre enquanto a requisição espera na fila das 3 conexões. Com a lista cheia, as últimas imagens falhavam só por esperar a vez, então a sessão das imagens usa o padrão de 60s.
   - **Nova tentativa na célula:** se o download falhar, a célula tenta de novo depois de 2s e de 5s enquanto estiver visível, antes de mostrar o ícone de erro.
 
-Uma primeira versão tinha mais peças: semáforo próprio, dois caches em disco (`URLCache` e outro só para favoritos), pausa global e novas tentativas na célula. Ela foi simplificada para a regra acima, que é mais fácil de entender, cobre o offline completo e reduz ainda mais as requisições.
+Uma primeira versão tinha mais peças: semáforo próprio, dois caches em disco (`URLCache` e outro só para favoritos) e uma pausa global depois de um 429. Ela foi simplificada para a regra acima, que é mais fácil de entender, cobre o offline completo e reduz ainda mais as requisições. A nova tentativa na célula chegou a sair nessa simplificação e voltou depois, quando ficou claro que uma falha passageira deixava a imagem presa no erro.
 
 ### Prefixo `RMCharacter`
 
