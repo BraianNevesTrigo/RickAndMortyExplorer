@@ -66,10 +66,16 @@ struct CharacterDetailView: View {
             InfoRow(title: "Gênero", value: character.gender.displayName)
             InfoRow(title: "Origem", value: character.origin)
             InfoRow(title: "Última localização", value: character.location)
-            InfoRow(title: "Episódios", value: "\(character.episodeCount)", showsDivider: false)
+            InfoRow(title: "Aparece em", value: episodeCountText, showsDivider: false)
         }
         .padding(.horizontal)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    /// A API informa em quais episódios o personagem aparece; mostramos a contagem.
+    /// Muitos personagens aparecem em um só, então o texto deixa claro que é um total.
+    private var episodeCountText: String {
+        character.episodeCount == 1 ? "1 episódio" : "\(character.episodeCount) episódios"
     }
 
     private var favoriteButton: some View {
