@@ -46,6 +46,7 @@ actor ImageLoader {
         let configuration = URLSessionConfiguration.default
         // Fila nativa da URLSession: no máximo 3 downloads ao mesmo tempo.
         configuration.httpMaximumConnectionsPerHost = 3
+        configuration.timeoutIntervalForRequest = 15
         // O cache em disco é o ImageFileStore; não precisa de um segundo.
         configuration.urlCache = nil
         return URLSession(configuration: configuration)

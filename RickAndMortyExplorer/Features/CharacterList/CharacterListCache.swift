@@ -25,7 +25,8 @@ actor FileCharacterListCache: CharacterListCaching {
     private var snapshot: Snapshot?
 
     init(fileURL: URL = StorageLocation.file(named: "character-list-cache.json")) {
-        self.store = JSONFileStore(fileURL: fileURL)
+        // É cache (pode ser baixado de novo), então fica fora do backup do iCloud.
+        self.store = JSONFileStore(fileURL: fileURL, excludedFromBackup: true)
     }
 
     func save(_ page: CharacterPage, number: Int) async {
