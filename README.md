@@ -54,7 +54,7 @@ Não há passo de instalação de dependências. O projeto usa as pastas sincron
 | **Lista** com imagem e nome | `List` com avatar, nome, status e espécie |
 | **Paginação** | Scroll infinito: ao exibir o último item, a próxima página é carregada. Falha na página seguinte mostra erro e "Tentar novamente" no rodapé, sem perder o que já foi carregado |
 | **Busca por nome** | `.searchable` com debounce de 400 ms. Respostas de buscas antigas são descartadas |
-| **Detalhe** | Status, espécie, tipo, gênero, origem, última localização e número de episódios |
+| **Detalhe** | Status, espécie, tipo, gênero, origem, última localização e em quantos episódios o personagem aparece |
 | **Favoritos persistentes** | Botão de coração no detalhe e aba "Favoritos". Os dados ficam salvos em disco e continuam lá depois de fechar o app |
 | **Estados** | Carregando, vazio e erro (com retry) em todas as telas |
 
@@ -297,7 +297,8 @@ RickAndMortyExplorerTests/        # Espelha a estrutura do app
 - **Testes de UI e snapshot:** XCUITest para o fluxo principal (buscar → abrir detalhe → favoritar → ver na aba) e snapshots dos estados de cada tela, incluindo fontes de acessibilidade e modo escuro.
 - **Sincronização reativa de favoritos:** hoje a lista e a aba de favoritos recarregam ao reaparecer. Um stream de mudanças (`AsyncStream`) no repositório atualizaria todas as telas na hora, sem depender do ciclo de vida da View.
 - **Imagens:** prefetch das próximas células, miniaturas redimensionadas para o tamanho da célula (hoje a imagem inteira, de 300×300, fica em memória) e, se a API passasse a ter imagens que mudam, uma política de expiração do cache em disco.
-- **Detalhe enriquecido:** listar os nomes dos episódios (endpoint `/episode/[ids]`) e abrir o detalhe por deep link usando o ID.
+- **Episódios no detalhe:** hoje o detalhe mostra em quantos episódios o personagem aparece. A API devolve a lista de episódios (URLs), e daria para buscar todos numa requisição só (`/episode/1,2,3`) e mostrar código e nome ("S01E01 · Pilot"). Para isso, a entidade guardaria os IDs dos episódios em vez da contagem (aceitando os favoritos já salvos no formato antigo), e a feature de detalhe ganharia repositório e caso de uso próprios, além de estados de carregando, erro e offline para essa seção. Ficou de fora porque não é pedido e adicionaria uma requisição e bastante código a uma tela que hoje abre instantaneamente.
+- **Deep link:** abrir o detalhe a partir do ID do personagem.
 - **Modularização:** cada feature e o `Shared/` como Swift Packages locais, para o compilador garantir as dependências entre elas.
 - **Swift 6 / strict concurrency completa:** o código já usa `Sendable`, `actor`s e `@MainActor`. O próximo passo seria ativar o modo Swift 6 e resolver os avisos restantes.
 - **Observabilidade:** logs estruturados com `os.Logger` nas falhas de rede e persistência.
