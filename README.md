@@ -178,6 +178,8 @@ A correção atacou as duas pontas:
   - **Disco:** `ImageFileStore`, um arquivo por imagem em Application Support, com a URL da imagem como chave. O conjunto de avatares é finito (uns 826, cerca de 20 MB no máximo), então não precisa de limpeza. A pasta fica fora do backup do iCloud, porque as imagens podem ser baixadas de novo. O mesmo armazenamento atende a lista, o detalhe e os favoritos, inclusive offline.
   - **Limite de downloads simultâneos:** feito pela própria `URLSession` (`httpMaximumConnectionsPerHost = 3`). Downloads de células que saem da tela são cancelados junto com a `.task` da célula.
   - **Retry em 429:** usa a mesma `RetryPolicy` das requisições da API.
+  - **Sem o timeout de 15s da API:** o relógio do timeout corre enquanto a requisição espera na fila das 3 conexões. Com a lista cheia, as últimas imagens falhavam só por esperar a vez, então a sessão das imagens usa o padrão de 60s.
+  - **Nova tentativa na célula:** se o download falhar, a célula tenta de novo depois de 2s e de 5s enquanto estiver visível, antes de mostrar o ícone de erro.
 
 Uma primeira versão tinha mais peças: semáforo próprio, dois caches em disco (`URLCache` e outro só para favoritos), pausa global e novas tentativas na célula. Ela foi simplificada para a regra acima, que é mais fácil de entender, cobre o offline completo e reduz ainda mais as requisições.
 
