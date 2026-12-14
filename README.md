@@ -129,7 +129,7 @@ Usuário digita
 É a preferência do time, e faz sentido para este app:
 
 - **Testabilidade:** a navegação vira estado (`path`) e pode ser testada sem UI. Há testes que verificam que selecionar um personagem empilha `.characterDetail` no coordinator certo.
-- **Reuso de fluxo:** o detalhe abre a partir de dois fluxos (lista e favoritos) sem que nenhuma das telas de origem saiba como ele é montado. A criação da ViewModel do detalhe fica numa fábrica compartilhada (`AppDependencies+ViewModels`).
+- **Reuso de fluxo:** o detalhe abre a partir de dois fluxos (lista e favoritos) sem que nenhuma das telas de origem saiba como ele é montado. A criação da ViewModel do detalhe fica numa fábrica compartilhada (`AppDependencies+CharacterDetail`).
 - **Views simples:** sem `NavigationLink(destination:)` espalhado, as Views não dependem umas das outras.
 
 **No SwiftUI**, o coordinator é um objeto `@Observable` que expõe `path` para a `NavigationStack` e um `destination(for:)` que monta a tela de cada rota. Assim a navegação continua declarativa e o estado de navegação fica fora das Views.
@@ -200,18 +200,18 @@ A entidade se chama `RMCharacter` para não conflitar com `Swift.Character`.
 
 | Tela | Carregando | Vazio | Erro |
 |---|---|---|---|
-| Lista | Tela de loading (pull-to-refresh mantém a lista visível) | Mensagem diferente para busca, filtro ou lista vazia | Tela de erro com "Tentar novamente" |
+| Lista | Tela de loading (pull-to-refresh mantém a lista visível e, se falhar, mostra um aviso no topo sem apagar a lista) | Mensagem diferente para busca, filtro ou lista vazia | Tela de erro com "Tentar novamente" |
 | Paginação | Spinner no rodapé | — | Mensagem e retry no rodapé, sem perder a lista |
 | Detalhe | — (abre com os dados da rota) | — | Alerta se não conseguir salvar o favorito |
 | Favoritos | Loading só na primeira carga | Orientação de como favoritar | Tela de erro com retry |
 
-As mensagens vêm de `DomainError` (sem conexão, servidor instável, resposta inesperada, não encontrado) e são traduzidas em um único lugar (`ErrorMessage`).
+As mensagens vêm de `DomainError` (sem conexão, servidor instável, rate limit, resposta inesperada, não encontrado) e são traduzidas em um único lugar (`ErrorMessage`).
 
 ---
 
 ## Testes
 
-**82 testes unitários** com XCTest, organizados por camada:
+**84 testes unitários** com XCTest, organizados por camada:
 
 | Camada | O que cobre |
 |---|---|
