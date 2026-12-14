@@ -26,7 +26,7 @@ App iOS nativo que lista, detalha e favorita personagens da [Rick and Morty API]
 **Requisitos:** Xcode 16 ou superior, iOS 17+ (simulador ou aparelho).
 
 ```bash
-git clone <url-do-repositório>
+git clone https://github.com/BraianNevesTrigo/RickAndMortyExplorer.git
 cd RickAndMortyExplorer
 open RickAndMortyExplorer.xcodeproj
 ```
