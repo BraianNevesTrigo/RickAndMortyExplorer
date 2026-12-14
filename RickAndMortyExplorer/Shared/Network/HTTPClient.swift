@@ -12,9 +12,17 @@ struct URLSessionHTTPClient: HTTPClient {
     private let baseURL: URL
     private let session: URLSession
 
-    init(baseURL: URL = APIConfiguration.baseURL, session: URLSession = .shared) {
+    init(baseURL: URL = APIConfiguration.baseURL, session: URLSession = URLSessionHTTPClient.makeDefaultSession()) {
         self.baseURL = baseURL
         self.session = session
+    }
+
+    /// Timeout de 15s (o padrão é 60s). Numa rede ruim, o usuário não fica um minuto esperando:
+    /// o timeout vira `.noConnection` e a lista cai no cache offline.
+    static func makeDefaultSession() -> URLSession {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 15
+        return URLSession(configuration: configuration)
     }
 
     func get<Response: Decodable>(_ endpoint: Endpoint, as type: Response.Type) async throws -> Response {
